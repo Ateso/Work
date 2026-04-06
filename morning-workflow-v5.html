@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atesso Workflow</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #fafafa;
+    --border: #e0e0e0;
+    --border-strong: #c8c8c8;
+    --text: #111111;
+    --muted: #888;
+    --muted2: #bbb;
+    --done-text: #bbb;
+
+    --c1: #1a1a2e;
+    --c2: #0077b6;
+    --c3: #e76f51;
+    --c4: #2a9d8f;
+    --c5: #9b2226;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    min-height: 100vh;
+    padding: 48px 40px 80px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ── Header ── */
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand {
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .brand span {
+    font-weight: 300;
+    font-style: italic;
+    color: var(--muted);
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .date-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .sync-status {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted2);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .sync-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted2);
+    transition: background 0.3s;
+  }
+  .sync-dot.syncing { background: #f4a261; }
+  .sync-dot.synced  { background: #2a9d8f; }
+  .sync-dot.error   { background: #e76f51; }
+
+  /* ── Progress ── */
+  .progress-section {
+    margin-bottom: 36px;
+  }
+
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  .progress-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ── Pipeline grid ── */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 20px;
+  }
+
+  @media (max-width: 1100px) {
+    .pipeline { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .pipeline { grid-template-columns: 1fr; }
+  }
+
+  /* ── Stage card ── */
+  .stage {
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stage.all-done {
+    border-color: var(--stage-color, var(--c1));
+    background: color-mix(in srgb, var(--stage-color, var(--c1)) 4%, white);
+  }
+
+  .stage-header {
+    padding: 20px 22px 18px;
+    border-bottom: 1.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stage-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--bg);
+    background: var(--stage-color, var(--c1));
+    padding: 4px 9px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .stage-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  .stage-tally {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--muted2);
+  }
+
+  .stage-body { padding: 12px 0 8px; }
+
+  /* ── Task row ── */
+  .task {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 22px;
+    cursor: pointer;
+    transition: background 0.12s;
+    user-select: none;
+  }
+
+  .task:hover { background: #f5f5f5; }
+
+  .task.completed .task-label {
+    color: var(--done-text);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .task.completed .task-sub,
+  .task.completed .task-note,
+  .task.completed .url-link {
+    opacity: 0.4;
+  }
+
+  /* Custom checkbox */
+  .cb {
+    width: 22px; height: 22px;
+    border: 2px solid var(--border-strong);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    background: white;
+  }
+
+  .task:hover .cb { border-color: var(--stage-color, var(--c1)); }
+  .task.completed .cb {
+    background: var(--stage-color, var(--c1));
+    border-color: var(--stage-color, var(--c1));
+  }
+
+  .cb svg { display: none; }
+  .task.completed .cb svg { display: block; }
+
+  .task-content { flex: 1; }
+
+  .task-label {
+    font-size: 16px;
+    font-weight: 300;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .task-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+
+  .url-link {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--stage-color, var(--c2));
+    text-decoration: none;
+    display: inline-block;
+    margin-top: 4px;
+  }
+  .url-link:hover { text-decoration: underline; }
+
+  .task-note {
+    margin-top: 6px;
+    font-size: 13px;
+    font-style: italic;
+    color: var(--muted);
+    background: #f7f7f7;
+    padding: 6px 10px;
+    border-left: 2px solid var(--border-strong);
+    border-radius: 0 3px 3px 0;
+    line-height: 1.5;
+  }
+
+  .stage-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 18px;
+  }
+
+  /* ── Stage color assignments ── */
+  .stage:nth-child(1) { --stage-color: var(--c1); }
+  .stage:nth-child(2) { --stage-color: var(--c2); }
+  .stage:nth-child(3) { --stage-color: var(--c3); }
+  .stage:nth-child(4) { --stage-color: var(--c4); }
+  .stage:nth-child(5) { --stage-color: var(--c5); }
+
+  /* ── Footer bar ── */
+  .footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 36px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 9px 18px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1.5px solid;
+  }
+
+  .btn-primary {
+    background: var(--c1);
+    color: white;
+    border-color: var(--c1);
+  }
+  .btn-primary:hover { background: #2d2d50; }
+  .btn-primary:disabled { opacity: 0.4; cursor: default; }
+
+  .btn-ghost {
+    background: white;
+    color: var(--muted);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--border-strong); color: var(--text); }
+
+  .footer-note {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted2);
+    flex: 1;
+  }
+
+  /* ── Setup modal ── */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+
+  .modal {
+    background: white;
+    border-radius: 8px;
+    padding: 36px 40px;
+    max-width: 520px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+  }
+
+  .modal h2 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .modal p {
+    font-size: 14px;
+    font-weight: 300;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+
+  .modal label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .modal input {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 20px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: var(--c2); }
+
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+
+  .modal-help {
+    font-size: 12px;
+    font-style: italic;
+    color: var(--muted);
+    margin-top: -14px;
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 32px; right: 32px;
+    background: var(--c1);
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 10px 18px;
+    border-radius: 4px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.25s;
+    pointer-events: none;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.error { background: var(--c5); }
+</style>
+</head>
+<body>
+
+<!-- Setup modal -->
+<div class="modal-bg" id="setupModal">
+  <div class="modal">
+    <h2>Connect Google Sheets</h2>
+    <p>Paste your Google Apps Script Web App URL below. Each completed task and your daily summary will be logged there automatically.</p>
+
+    <label>Web App URL</label>
+    <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+    <p class="modal-help">Don't have one yet? See the setup instructions at the bottom of this page after closing.</p>
+
+    <label>Your Name / Rep ID <span style="font-style:italic;text-transform:none;letter-spacing:0">(optional)</span></label>
+    <input type="text" id="repName" placeholder="e.g. Jordan" />
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Skip for now</button>
+      <button class="btn btn-primary" onclick="saveConfig()">Save & Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<div class="top">
+  <div style="display:flex;align-items:center;gap:16px;">
+    <img src="https://atesso.com/wp-content/uploads/2023/06/A-Symbol.png" alt="Atesso" style="height:48px;width:auto;">
+    <div class="brand">Atesso <span>Workflow</span></div>
+  </div>
+  <div class="meta">
+    <span class="date-display date-pill" id="dateDisplay"></span>
+    <span class="sync-status">
+      <span class="sync-dot" id="syncDot"></span>
+      <span id="syncLabel">not connected</span>
+    </span>
+  </div>
+</div>
+
+<!-- Progress -->
+<div class="progress-section">
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-label">
+    <span id="progressText">0 of 0 tasks</span>
+    <span id="progressPct">0%</span>
+  </div>
+</div>
+
+<!-- Pipeline -->
+<div class="pipeline" id="pipeline">
+
+  <div class="stage">
+    <div class="stage-header">
+      <span class="stage-num">01</span>
+      <span class="stage-title">New Work Scan</span>
+      <span class="stage-tally" id="tally-0"></span>
+    </div>
+    <div class="stage-body">
+      <div class="task" data-stage="0" data-label="Email inbox" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Check email for new inquiries and leads</div>
+          <div class="task-sub">flag anything requiring a proposal or response</div>
+        </div>
+      </div>
+      <div class="task" data-stage="0" data-label="Monday.com" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Review Monday.com for new tasks and updates</div>
+          <a class="url-link" href="https://monday.com" target="_blank" onclick="e=>e.stopPropagation()">monday.com →</a>
+        </div>
+      </div>
+      <div class="task" data-stage="0" data-label="Upwork" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Scan Upwork for new job postings</div>
+          <a class="url-link" href="https://www.upwork.com/nx/find-work/" target="_blank" onclick="e=>e.stopPropagation()">upwork.com →</a>
+        </div>
+      </div>
+      <div class="task" data-stage="0" data-label="WordPress Jobs" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Check WordPress Jobs board</div>
+          <a class="url-link" href="https://jobs.wordpress.net" target="_blank" onclick="e=>e.stopPropagation()">jobs.wordpress.net →</a>
+        </div>
+      </div>
+      <div class="task" data-stage="0" data-label="Idealist" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Scan Idealist for nonprofit / mission-driven work</div>
+          <a class="url-link" href="https://www.idealist.org" target="_blank" onclick="e=>e.stopPropagation()">idealist.org →</a>
+        </div>
+      </div>
+      <div class="task" data-stage="0" data-label="Catch a Fire" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Check Catch a Fire for pro bono opportunities</div>
+          <a class="url-link" href="https://www.catchafire.org" target="_blank" onclick="e=>e.stopPropagation()">catchafire.org →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-header">
+      <span class="stage-num">02</span>
+      <span class="stage-title">Respond + Qualify</span>
+      <span class="stage-tally" id="tally-1"></span>
+    </div>
+    <div class="stage-body">
+      <div class="task" data-stage="1" data-label="Reply inbound emails" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Reply to all inbound inquiry emails</div>
+          <div class="task-sub">respond within 2 hrs of open of business</div>
+        </div>
+      </div>
+      <div class="task" data-stage="1" data-label="Auto-lead templates sent" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Send templated response to auto-generated leads</div>
+          <div class="task-sub">personalize subject line</div>
+        </div>
+      </div>
+      <div class="task" data-stage="1" data-label="Qualify: budget + timeline" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Qualify: budget, timeline, decision-maker?</div>
+          <div class="task-note">No decision-maker identified. hold — don't build proposal yet.</div>
+        </div>
+      </div>
+      <div class="task" data-stage="1" data-label="CRM leads tagged" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Tag and move qualified leads in CRM</div>
+          <div class="task-sub">status: qualified → proposal pending</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-header">
+      <span class="stage-num">03</span>
+      <span class="stage-title">Proposals Out</span>
+      <span class="stage-tally" id="tally-2"></span>
+    </div>
+    <div class="stage-body">
+      <div class="task" data-stage="2" data-label="Draft proposals" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Draft and finalize open proposals from yesterday</div>
+          <div class="task-sub">pull scope from intake notes</div>
+        </div>
+      </div>
+      <div class="task" data-stage="2" data-label="Send proposals + text confirmation" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Send proposals via email + text confirmation</div>
+          <div class="task-sub">"sent to your inbox, lmk if you have questions"</div>
+        </div>
+      </div>
+      <div class="task" data-stage="2" data-label="CRM: proposal date logged" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Log proposal sent date, set +3-day reminder</div>
+          <div class="task-sub">CRM: status → proposal sent</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-header">
+      <span class="stage-num">04</span>
+      <span class="stage-title">Follow-Ups + Scheduling</span>
+      <span class="stage-tally" id="tally-3"></span>
+    </div>
+    <div class="stage-body">
+      <div class="task" data-stage="3" data-label="Text follow-up 3+ days" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Text follow-up on proposals 3+ days old</div>
+          <div class="task-sub">one text only. no pressure tone.</div>
+        </div>
+      </div>
+      <div class="task" data-stage="3" data-label="Email bump 7+ days" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Email bump on proposals 7+ days, no response</div>
+          <div class="task-note">After 2 touches with no reply, move to "cold." Don't chase.</div>
+        </div>
+      </div>
+      <div class="task" data-stage="3" data-label="Teamwork project check" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Review Teamwork for active project updates</div>
+          <a class="url-link" href="https://www.teamwork.com" target="_blank" onclick="e=>e.stopPropagation()">teamwork.com →</a>
+        </div>
+      </div>
+      <div class="task" data-stage="3" data-label="Review calendar today" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Review today's calendar for calls and deadlines</div>
+        </div>
+      </div>
+      <div class="task" data-stage="3" data-label="Book discovery calls" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Book discovery calls with qualified leads</div>
+          <div class="task-sub">send calendar invite immediately on agreement</div>
+        </div>
+      </div>
+      <div class="task" data-stage="3" data-label="Confirm pending meetings" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Confirm meetings scheduled for today or tomorrow</div>
+          <div class="task-sub">quick text or email confirmation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-header">
+      <span class="stage-num">05</span>
+      <span class="stage-title">Wrap + Log</span>
+      <span class="stage-tally" id="tally-4"></span>
+    </div>
+    <div class="stage-body">
+      <div class="task" data-stage="4" data-label="CRM updated" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Update CRM: all contacts touched this morning</div>
+        </div>
+      </div>
+      <div class="task" data-stage="4" data-label="Blockers noted" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Note blockers or hand-offs needed</div>
+          <div class="task-sub">flag for partner or PM if action required</div>
+        </div>
+      </div>
+      <div class="task" data-stage="4" data-label="Daily counts recorded" onclick="toggle(this)">
+        <div class="cb"><svg width="12" height="9" viewBox="0 0 12 9"><polyline points="1,4.5 4.5,8 11,1" fill="none" stroke="white" stroke-width="2"/></svg></div>
+        <div class="task-content">
+          <div class="task-label">Count: proposals sent, leads responded, closes expected</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <button class="btn btn-primary" id="submitBtn" onclick="submitSummary()" disabled>Submit Daily Summary →</button>
+  <button class="btn btn-ghost" onclick="resetAll()">Reset for tomorrow</button>
+  <button class="btn btn-ghost" onclick="document.getElementById('setupModal').classList.remove('hidden')">⚙ Sheets settings</button>
+  <span class="footer-note" id="lastSync"></span>
+</div>
+
+
+
+<script>
+  // ── Config ──
+  const CFG_KEY = 'pipeline-config';
+  const DATE_STR = new Date().toDateString();
+  const STORE_KEY = 'pipeline-state-' + DATE_STR;
+
+  function getConfig() {
+    try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch { return {}; }
+  }
+  function getState() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+  }
+  function saveState(s) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {}
+  }
+
+  // ── Date ──
+  const d = new Date();
+  document.getElementById('dateDisplay').textContent =
+    d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }).toUpperCase();
+
+  // ── Sync UI ──
+  function setSyncStatus(state, label) {
+    const dot = document.getElementById('syncDot');
+    const lbl = document.getElementById('syncLabel');
+    dot.className = 'sync-dot ' + state;
+    lbl.textContent = label;
+  }
+
+  function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isError ? ' error' : '');
+    setTimeout(() => { t.className = 'toast'; }, 3000);
+  }
+
+  // ── Modal ──
+  function closeModal() {
+    document.getElementById('setupModal').classList.add('hidden');
+    updateSyncBadge();
+  }
+
+  function saveConfig() {
+    const url = document.getElementById('scriptUrl').value.trim();
+    const rep = document.getElementById('repName').value.trim();
+    if (!url) { alert('Please paste your Web App URL.'); return; }
+    localStorage.setItem(CFG_KEY, JSON.stringify({ url, rep }));
+    closeModal();
+    showToast('Connected to Google Sheets ✓');
+  }
+
+  function updateSyncBadge() {
+    const cfg = getConfig();
+    if (cfg.url) {
+      setSyncStatus('synced', 'connected');
+    } else {
+      setSyncStatus('', 'not connected');
+    }
+  }
+
+  // ── Send to Sheets ──
+  async function sendToSheets(payload) {
+    const cfg = getConfig();
+    if (!cfg.url) return;
+    setSyncStatus('syncing', 'syncing…');
+    try {
+      await fetch(cfg.url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, rep: cfg.rep, date: d.toLocaleDateString() })
+      });
+      setSyncStatus('synced', 'synced');
+      const now = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+      document.getElementById('lastSync').textContent = 'last sync ' + now;
+    } catch (err) {
+      setSyncStatus('error', 'sync failed');
+      console.error(err);
+    }
+  }
+
+  // ── Toggle task ──
+  function toggle(el) {
+    const wasCompleted = el.classList.contains('completed');
+    el.classList.toggle('completed');
+    const now = el.classList.contains('completed');
+    const label = el.dataset.label || 'unknown';
+    const stage = parseInt(el.dataset.stage) + 1;
+
+    const state = getState();
+    const tasks = Array.from(document.querySelectorAll('.task'));
+    state['t' + tasks.indexOf(el)] = now;
+    saveState(state);
+
+    sendToSheets({ type: 'task', stage: 'Stage ' + stage, label, action: now ? 'completed' : 'unchecked' });
+    updateAll();
+  }
+
+  // ── Update counters + progress ──
+  function updateAll() {
+    const allTasks = document.querySelectorAll('.task');
+    const total = allTasks.length;
+    let done = 0;
+    allTasks.forEach(t => { if (t.classList.contains('completed')) done++; });
+
+    const pct = total ? Math.round(done / total * 100) : 0;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressText').textContent = done + ' of ' + total + ' tasks';
+    document.getElementById('progressPct').textContent = pct + '%';
+    document.getElementById('submitBtn').disabled = done === 0;
+
+    for (let i = 0; i < 5; i++) {
+      const stageTasks = document.querySelectorAll(`.task[data-stage="${i}"]`);
+      const stageDone = Array.from(stageTasks).filter(t => t.classList.contains('completed')).length;
+      const el = document.getElementById('tally-' + i);
+      if (el) el.textContent = stageDone + '/' + stageTasks.length;
+
+      const stageEl = stageTasks[0]?.closest('.stage');
+      if (stageEl) {
+        stageEl.classList.toggle('all-done', stageDone === stageTasks.length && stageTasks.length > 0);
+      }
+    }
+  }
+
+  // ── Submit summary ──
+  function submitSummary() {
+    const allTasks = document.querySelectorAll('.task');
+    const total = allTasks.length;
+    let completed = 0;
+    const stages = [];
+    for (let i = 0; i < 5; i++) {
+      const st = document.querySelectorAll(`.task[data-stage="${i}"]`);
+      const sd = Array.from(st).filter(t => t.classList.contains('completed')).length;
+      stages.push(sd + '/' + st.length);
+    }
+    allTasks.forEach(t => { if (t.classList.contains('completed')) completed++; });
+    const pct = total ? Math.round(completed / total * 100) : 0;
+
+    const cfg = getConfig();
+    if (!cfg.url) {
+      document.getElementById('setupModal').classList.remove('hidden');
+      return;
+    }
+
+    sendToSheets({ type: 'summary', total, completed, pct, stages });
+    showToast('Daily summary sent to Sheets ✓');
+  }
+
+  // ── Reset ──
+  function resetAll() {
+    if (!confirm('Reset all checkboxes for tomorrow?')) return;
+    document.querySelectorAll('.task').forEach(t => t.classList.remove('completed'));
+    try { localStorage.removeItem(STORE_KEY); } catch {}
+    updateAll();
+    showToast('Reset complete');
+  }
+
+  // ── Init ──
+  const cfg = getConfig();
+  if (cfg.url) {
+    document.getElementById('scriptUrl').value = cfg.url;
+    document.getElementById('repName').value = cfg.rep || '';
+    document.getElementById('setupModal').classList.add('hidden');
+  }
+  updateSyncBadge();
+
+  // Restore state
+  const state = getState();
+  document.querySelectorAll('.task').forEach((t, i) => {
+    if (state['t' + i]) t.classList.add('completed');
+  });
+  updateAll();
+</script>
+
+</body>
+</html>
